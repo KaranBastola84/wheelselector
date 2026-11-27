@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WheelSelector</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2.5" />
+            <path d="M16 2V30M2 16H30M6.1 6.1L25.9 25.9M25.9 6.1L6.1 25.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="16" cy="16" r="4" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1>WheelSelector</h1>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost" id="soundToggleBtn" aria-pressed="true" title="Toggle wheel sound">
+          Sound: On
+        </button>
+        <button type="button" class="btn btn-ghost" id="projectorToggleBtn" aria-pressed="false" title="Focus on wheel and results for classroom screen">
+          Projector View
+        </button>
+        <button type="button" class="btn btn-ghost" id="resetBtn" title="Clear all inputs and results">
+          Clear All
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="controls-column" aria-label="Setup">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Students</h2>
+            <span class="count-badge" id="studentCountBadge">0 students</span>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Student input mode">
+            <button type="button" class="tab active" id="tabNames" role="tab" aria-selected="true" aria-controls="panelNames">
+              Names List
+            </button>
+            <button type="button" class="tab" id="tabNumbers" role="tab" aria-selected="false" aria-controls="panelNumbers">
+              Quick Numbers (1–N)
+            </button>
+          </div>
+
+          <div class="tab-panel" id="panelNames" role="tabpanel" aria-labelledby="tabNames">
+            <div class="quick-fill-bar">
+              <label for="slotCountInput" class="inline-label">Auto-fill 1–N:</label>
+              <input
+                type="number"
+                id="slotCountInput"
+                min="1"
+                max="200"
+                placeholder="e.g. 30"
+                class="input-sm"
+                aria-label="Number of student slots to generate"
+              />
+              <button type="button" class="btn btn-secondary btn-sm" id="fillSlotsBtn">
+                Fill 1–N
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="sampleNamesBtn" title="Load sample 30 names to test">
+                Sample 30
+              </button>
+            </div>
+
+            <div class="numbered-editor">
+              <div class="line-gutter" id="lineGutter" aria-hidden="true">1</div>
+              <textarea
+                id="namesTextarea"
+                rows="10"
+                spellcheck="false"
+                placeholder="Enter one student name per line...&#10;Example:&#10;Aarav&#10;Bikash&#10;Charu"
+                aria-label="Student names, one per line"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="tab-panel hidden" id="panelNumbers" role="tabpanel" aria-labelledby="tabNumbers">
+            <div class="field">
+              <label for="totalNumbersInput">Number of students (1 to N)</label>
+              <input
+                type="number"
+                id="totalNumbersInput"
+                min="1"
+                max="200"
+                value="30"
+                aria-label="Total number of students"
+              />
+            </div>
+
+            <div class="chips-header">
+              <span>Tap a number to mark absent (excluded):</span>
+              <button type="button" class="btn-link hidden" id="clearAbsentBtn">Include all</button>
+            </div>
+            <div class="number-chips" id="numberChips" aria-label="Student numbers"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Group Rules</h2>
+            <button type="button" class="btn-link" id="presetDefaultBtn" title="Reset rules to 4-5 students per group">
+              Reset 4–5
+            </button>
+          </div>
+
+          <div class="rules-grid">
+            <div class="rule-box">
+              <span class="rule-title">Students per group</span>
+              <div class="pair-inputs">
+                <label>
+                  <span>Min</span>
+                  <input type="number" id="minSizeInput" min="1" max="100" value="4" />
+                </label>
+                <span class="dash">–</span>
+                <label>
+                  <span>Max</span>
+                  <input type="number" id="maxSizeInput" min="1" max="100" value="5" />
+                </label>
+              </div>
+            </div>
+
+            <div class="rule-box">
+              <span class="rule-title">Number of groups <small>(optional)</small></span>
+              <div class="pair-inputs">
+                <label>
+                  <span>Min</span>
+                  <input type="number" id="minGroupsInput" min="1" max="100" placeholder="Auto" />
+                </label>
+                <span class="dash">–</span>
+                <label>
+                  <span>Max</span>
+                  <input type="number" id="maxGroupsInput" min="1" max="100" placeholder="Auto" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="preference-row" id="preferenceRow">
+            <span class="rule-title">When multiple splits work:</span>
+            <div class="segmented" role="radiogroup" aria-label="Group split preference">
+              <button type="button" class="seg-btn active" data-pref="larger" id="prefLargerBtn">
+                Fewer, larger groups
+              </button>
+              <button type="button" class="seg-btn" data-pref="smaller" id="prefSmallerBtn">
+                More, smaller groups
+              </button>
+            </div>
+          </div>
+
+          <div class="speed-row">
+            <span class="rule-title">Spin speed:</span>
+            <div class="segmented segmented-3" role="radiogroup" aria-label="Spin animation speed">
+              <button type="button" class="seg-btn" data-speed="fast" id="speedFastBtn">
+                Fast (2.5s)
+              </button>
+              <button type="button" class="seg-btn active" data-speed="normal" id="speedNormalBtn">
+                Normal (5s)
+              </button>
+              <button type="button" class="seg-btn" data-speed="long" id="speedLongBtn">
+                Long (10s)
+              </button>
+            </div>
+          </div>
+
+          <div class="plan-banner" id="planBanner" role="status" aria-live="polite"></div>
+
+          <button type="button" class="btn btn-primary btn-spin" id="spinBtn">
+            Spin &amp; Form Groups
+          </button>
+        </div>
+      </section>
+
+      <section class="stage-column" aria-label="Wheel and Formed Groups">
+        <div class="card wheel-card">
+          <div class="wheel-header">
+            <div>
+              <h2>Live Fair Wheel</h2>
+              <p class="wheel-status" id="wheelStatus">Enter students and spin to form unbiased groups.</p>
+            </div>
+            <button type="button" class="btn btn-primary hidden" id="stageSpinBtn">
+              Spin Again
+            </button>
+          </div>
+
+          <div class="wheel-wrapper">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <canvas id="wheelCanvas" width="520" height="520" aria-label="Student spinning wheel"></canvas>
+            <button type="button" class="wheel-center-btn" id="wheelCenterBtn" title="Click to spin">
+              SPIN
+            </button>
+          </div>
+        </div>
+
+        <div class="card results-card hidden" id="resultsCard">
+          <div class="results-header">
+            <div>
+              <h2>Formed Groups</h2>
+              <p class="results-meta" id="resultsMeta"></p>
+            </div>
+            <div class="results-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="copyBtn">Copy List</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="printBtn">Print</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearResultsBtn" title="Clear formed groups while keeping your student list">Clear Groups</button>
+            </div>
+          </div>
+
+          <div class="groups-grid" id="groupsGrid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="grouping.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
