@@ -609,17 +609,74 @@ textarea:focus {
   border-radius: 12px;
   background: var(--surface-muted);
   padding: 12px 14px;
-  animation: popIn 0.28s ease both;
+  animation: popIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.group-card.is-forming {
+  border-color: var(--accent, var(--primary));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent, var(--primary)) 22%, transparent);
+}
+
+.group-card.is-forming .group-size-pill {
+  color: var(--accent, var(--primary));
+  border-color: color-mix(in srgb, var(--accent, var(--primary)) 45%, var(--border));
+}
+
+.group-card.is-complete {
+  animation: groupLock 0.35s ease;
+}
+
+@keyframes groupLock {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.93);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, var(--primary)) 35%, transparent);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent, var(--primary)) 18%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: none;
+  }
+}
+
+.group-members li {
+  animation: memberIn 0.22s ease both;
+}
+
+@keyframes memberIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.97);
+    transform: translateX(-6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-card,
+  .group-card.is-complete,
+  .group-members li {
+    animation: none;
   }
 }
 

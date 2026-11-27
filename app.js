@@ -37,6 +37,9 @@
     isSpinning: false,
     wheelAngle: 0,
     lastGroups: [],
+    lastPlan: null,
+    revealTimers: [],
+    revealToken: 0,
   };
 
   // DOM references
@@ -81,6 +84,7 @@
   const resultsCard = document.getElementById('resultsCard');
   const resultsMeta = document.getElementById('resultsMeta');
   const groupsGrid = document.getElementById('groupsGrid');
+  const revealAllBtn = document.getElementById('revealAllBtn');
   const copyBtn = document.getElementById('copyBtn');
   const printBtn = document.getElementById('printBtn');
   const clearResultsBtn = document.getElementById('clearResultsBtn');
@@ -119,6 +123,27 @@
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.04);
+    } catch (_) {
+      // Ignore Web Audio restrictions
+    }
+  }
+
+  function playGroupFormSound(index) {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const notes = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
+      const freq = notes[index % notes.length];
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.055, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
     } catch (_) {
       // Ignore Web Audio restrictions
     }
@@ -341,46 +366,137 @@
     }
   }
 
-  function renderGroups(groups, plan) {
-    resultsMeta.textContent = `${plan.summary} • Shuffled fairly in memory`;
-    groupsGrid.innerHTML = '';
+  function cancelGroupReveal() {
+    state.revealToken += 1;
+    while (state.revealTimers.length > 0) {
+      clearTimeout(state.revealTimers.pop());
+    }
+  }
 
-    const fragment = document.createDocumentFragment();
-    groups.forEach((group, idx) => {
-      const card = document.createElement('article');
-      card.className = 'group-card';
-      card.style.setProperty('--accent', GROUP_ACCENTS[idx % GROUP_ACCENTS.length]);
-      card.style.animationDelay = `${Math.min(idx * 45, 450)}ms`;
+  function createGroupCard(group, idx, animateMembers) {
+    const card = document.createElement('article');
+    card.className = 'group-card';
+    card.style.setProperty('--accent', GROUP_ACCENTS[idx % GROUP_ACCENTS.length]);
 
-      const head = document.createElement('div');
-      head.className = 'group-card-head';
+    const head = document.createElement('div');
+    head.className = 'group-card-head';
 
-      const title = document.createElement('h3');
-      title.textContent = group.name;
+    const title = document.createElement('h3');
+    title.textContent = group.name;
 
-      const pill = document.createElement('span');
-      pill.className = 'group-size-pill';
-      pill.textContent = `${group.members.length} members`;
+    const pill = document.createElement('span');
+    pill.className = 'group-size-pill';
+    pill.textContent = `${group.members.length} ${group.members.length === 1 ? 'member' : 'members'}`;
 
-      head.appendChild(title);
-      head.appendChild(pill);
+    head.appendChild(title);
+    head.appendChild(pill);
 
-      const list = document.createElement('ol');
-      list.className = 'group-members';
-      group.members.forEach((member) => {
-        const li = document.createElement('li');
-        li.textContent = member;
-        list.appendChild(li);
-      });
-
-      card.appendChild(head);
-      card.appendChild(list);
-      fragment.appendChild(card);
+    const list = document.createElement('ol');
+    list.className = 'group-members';
+    group.members.forEach((member, mIdx) => {
+      const li = document.createElement('li');
+      li.textContent = member;
+      if (animateMembers) {
+        li.style.animationDelay = `${Math.min(mIdx * 35, 210)}ms`;
+      }
+      list.appendChild(li);
     });
 
+    card.appendChild(head);
+    card.appendChild(list);
+    return { card, pill, list };
+  }
+
+  function finishGroupsDisplay(plan) {
+    revealAllBtn.classList.add('hidden');
+    resultsMeta.textContent = `${plan.summary} • Shuffled fairly in memory`;
+    wheelStatus.textContent = `Done! Formed ${plan.groupCount} fair ${plan.groupCount === 1 ? 'group' : 'groups'}.`;
+  }
+
+  function renderAllGroupsImmediately(groups, plan) {
+    cancelGroupReveal();
+    groupsGrid.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    groups.forEach((group, idx) => {
+      fragment.appendChild(createGroupCard(group, idx, false).card);
+    });
     groupsGrid.appendChild(fragment);
+    finishGroupsDisplay(plan);
+    playFinishChime();
+  }
+
+  function renderGroups(groups, plan) {
+    cancelGroupReveal();
+    groupsGrid.innerHTML = '';
     resultsCard.classList.remove('hidden');
     stageSpinBtn.classList.remove('hidden');
+
+    if (groups.length === 0) {
+      finishGroupsDisplay(plan);
+      return;
+    }
+
+    // Intentionally deliberate pace: 2.5s–3.0s per group
+    const speedDelayMap = { fast: 2500, normal: 2800, long: 3000 };
+    const groupDurationMs = speedDelayMap[state.speed] || 2800;
+    const openPause = 350;
+    const endPause = 450;
+    const fillSpan = Math.max(400, groupDurationMs - openPause - endPause);
+
+    const token = state.revealToken;
+    revealAllBtn.classList.toggle('hidden', groups.length <= 1);
+    resultsMeta.textContent = `Forming groups one by one… • ${plan.summary}`;
+
+    if (typeof resultsCard.scrollIntoView === 'function') {
+      resultsCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function scheduleTimer(fn, delayMs) {
+      const id = setTimeout(() => {
+        if (token !== state.revealToken) return;
+        fn();
+      }, delayMs);
+      state.revealTimers.push(id);
+    }
+
+    groups.forEach((group, idx) => {
+      const groupStartMs = idx * groupDurationMs;
+
+      scheduleTimer(() => {
+        const emptyGroup = { ...group, members: [] };
+        const { card, pill, list } = createGroupCard(emptyGroup, idx, false);
+        card.classList.add('is-forming');
+        pill.textContent = `0 / ${group.members.length}`;
+        groupsGrid.appendChild(card);
+
+        resultsMeta.textContent = `Forming ${group.name} (${idx + 1} of ${groups.length})… • ${plan.summary}`;
+        wheelStatus.textContent = `Forming ${group.name} (${idx + 1}/${groups.length})…`;
+
+        const memberInterval = Math.floor(fillSpan / Math.max(1, group.members.length));
+        group.members.forEach((member, mIdx) => {
+          scheduleTimer(() => {
+            const li = document.createElement('li');
+            li.textContent = member;
+            list.appendChild(li);
+            pill.textContent = `${mIdx + 1} / ${group.members.length}`;
+            playTickSound();
+          }, openPause + mIdx * memberInterval);
+        });
+
+        scheduleTimer(() => {
+          card.classList.remove('is-forming');
+          card.classList.add('is-complete');
+          pill.textContent = `${group.members.length} ${group.members.length === 1 ? 'member' : 'members'}`;
+
+          if (idx < groups.length - 1) {
+            playGroupFormSound(idx);
+          } else {
+            playFinishChime();
+            finishGroupsDisplay(plan);
+          }
+        }, groupDurationMs - endPause);
+      }, groupStartMs);
+    });
   }
 
   function setControlsDisabled(disabled) {
@@ -422,6 +538,7 @@
     const plan = getCurrentPlan(students);
     if (!plan.valid) return;
 
+    cancelGroupReveal();
     ensureAudioContext();
     state.isSpinning = true;
     setControlsDisabled(true);
@@ -466,10 +583,9 @@
 
       const groups = Grouping.buildGroups(students, plan);
       state.lastGroups = groups;
-      renderGroups(groups, plan);
-      playFinishChime();
+      state.lastPlan = plan;
       refreshAll();
-      wheelStatus.textContent = `Done! Formed ${plan.groupCount} fair groups.`;
+      renderGroups(groups, plan);
     }
 
     requestAnimationFrame(frame);
@@ -594,12 +710,20 @@
   });
 
   function clearFormedGroups() {
+    cancelGroupReveal();
     state.lastGroups = [];
+    state.lastPlan = null;
     resultsCard.classList.add('hidden');
     stageSpinBtn.classList.add('hidden');
+    revealAllBtn.classList.add('hidden');
     groupsGrid.innerHTML = '';
     resultsMeta.textContent = '';
   }
+
+  revealAllBtn.addEventListener('click', () => {
+    if (state.lastGroups.length === 0 || !state.lastPlan) return;
+    renderAllGroupsImmediately(state.lastGroups, state.lastPlan);
+  });
 
   resetBtn.addEventListener('click', () => {
     if (state.isSpinning) return;
